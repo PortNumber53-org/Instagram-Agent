@@ -7,7 +7,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 # Ensure the package root (src/) is on sys.path so relative imports work
 # when running this file directly: python src/instagram_agent/agent.py
@@ -18,7 +18,9 @@ if _src_dir not in sys.path:
 from openai import OpenAI
 
 from instagram_agent.config import get_llm_api_key, get_llm_base_url, get_llm_model, get_ig_access_token, get_ig_account_id
-from instagram_agent.image_gen.mflux_generator import MFluxGenerator
+
+if TYPE_CHECKING:
+    from instagram_agent.image_gen.mflux_generator import MFluxGenerator
 
 # Default model — 'auto' lets FreeLLMAPI pick the best available model
 DEFAULT_MODEL = "auto"
@@ -51,8 +53,18 @@ class InstagramAgent:
             api_key=self.api_key,
         )
         
-        # Initialize image generator
-        self.image_generator = MFluxGenerator()
+        # The MFlux model is large and only needed for image generation.
+        # Defer loading it until the first generate_image() call.
+        self._image_generator: Optional["MFluxGenerator"] = None
+
+    @property
+    def image_generator(self) -> "MFluxGenerator":
+        """Lazily create the image generator on first use."""
+        if self._image_generator is None:
+            from instagram_agent.image_gen.mflux_generator import MFluxGenerator
+
+            self._image_generator = MFluxGenerator()
+        return self._image_generator
 
     @staticmethod
     def _default_system_prompt() -> str:
